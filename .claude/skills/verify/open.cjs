@@ -77,7 +77,10 @@ async function open(browser, target) {
     errors.push(e.message.split('\n')[0]);
   }
   // A page that froze after it painted only shows up here: it can't be captured.
-  if (page) await page.screenshot({ path: shot }).catch((e) => errors.push(`no screenshot: ${e.message.split('\n')[0]}`));
+  if (page) {
+    await page.screenshot({ path: shot }).catch((e) => errors.push(`no screenshot: ${e.message.split('\n')[0]}`));
+    await page.close().catch(() => {}); // or it keeps running beside the next three
+  }
   console.log(errors.length ? `FAIL  ${name}\n      ${[...new Set(errors)].slice(0, 5).join('\n      ')}` : `ok    ${name}`);
   return errors.length === 0;
 }

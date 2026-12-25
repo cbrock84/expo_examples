@@ -12,7 +12,7 @@ const { test } = require('node:test');
 
 // Serves each page body from its own folder and expects open.cjs to find the text on it.
 // `pictures` says which screenshots are there afterwards: "old" is one left by an earlier run.
-function open(pages, text = 'Hello') {
+function open(pages, text = 'Hello', nodeArgs = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-test-'));
   const shots = path.join(dir, 'shots');
   try {
@@ -26,7 +26,7 @@ function open(pages, text = 'Hello') {
       return `${name}=${path.join(dir, name)}::${text}`;
     });
     const script = path.join(__dirname, 'open.cjs');
-    const run = spawnSync(process.execPath, [script, shots, ...targets], { encoding: 'utf8' });
+    const run = spawnSync(process.execPath, [...nodeArgs, script, shots, ...targets], { encoding: 'utf8' });
     const pictures = {};
     for (const file of fs.readdirSync(shots)) {
       const old = fs.readFileSync(path.join(shots, file), 'latin1') === 'old';
@@ -77,4 +77,29 @@ test('needs all of the text when it contains "::"', () => {
   assert.match(stdout, /^FAIL {2}part/m);
   assert.match(stdout, /^ok {4}whole/m);
   assert.equal(status, 1);
+});
+
+test('closes each page, so a later batch does not share the CPU with an earlier one', () => {
+  // Reports how many pages the browser still has when open.cjs closes it.
+  const hook = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'open-hook-')), 'count.cjs');
+  fs.writeFileSync(hook, `
+    const { chromium } = require('playwright');
+    const launch = chromium.launch.bind(chromium);
+    chromium.launch = async (...args) => {
+      const browser = await launch(...args);
+      const close = browser.close.bind(browser);
+      browser.close = () => {
+        console.log('still open:', browser.contexts().flatMap((c) => c.pages()).length);
+        return close();
+      };
+      return browser;
+    };`);
+  try {
+    const page = '<h1>Hello</h1>';
+    const { status, stdout } = open({ a: page, b: page, c: page, d: page }, 'Hello', ['--require', hook]);
+    assert.match(stdout, /^still open: 0$/m);
+    assert.equal(status, 0);
+  } finally {
+    fs.rmSync(path.dirname(hook), { recursive: true, force: true });
+  }
 });
