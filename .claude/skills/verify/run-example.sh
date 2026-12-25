@@ -15,7 +15,8 @@ cp -R "$repo/$name/." "$work"
 rm -rf "$work"/{node_modules,dist,bun.lock,bun.lockb,yarn.lock,package-lock.json}
 cd "$work"
 # On Linux bun hard-links node_modules to its shared cache, so an edit there would reach other projects.
-bun install --backend=copyfile
+# CI=1 because patch-package otherwise exits 0 when a patch does not apply.
+CI=1 bun install --backend=copyfile
 # Metro's cache is in the shared temp folder and misses some changes, such as a new EXPO_PUBLIC_ value.
 TMPDIR="$(mktemp -d)"; export TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
