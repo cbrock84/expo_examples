@@ -1,6 +1,6 @@
 /*
   Open pages in headless Chromium at phone size, screenshot each, and fail on an
-  uncaught error, a console error, or missing text.
+  uncaught error, a console error, missing text, or a failed screenshot.
 
     node open.cjs [--allow=<regex>] <outDir> <name>=<dir, file or URL>[::<text that must appear>] ...
 
@@ -33,8 +33,14 @@ function serve(dir) {
   const index = path.join(root, 'index.html');
   if (!fs.existsSync(index)) throw new Error(`${index} does not exist; build it first`);
   const server = http.createServer((req, res) => {
-    let file = path.join(root, decodeURIComponent(req.url.split('?')[0]));
-    if (!file.startsWith(root)) file = index;
+    let file;
+    try {
+      file = path.join(root, decodeURIComponent(req.url.split('?')[0]));
+    } catch {
+      res.writeHead(400).end(); // malformed URL, such as a stray "%"
+      return;
+    }
+    if (file !== root && !file.startsWith(root + path.sep)) file = index;
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
     if (!fs.existsSync(file)) {
       if (path.extname(file)) { res.writeHead(404).end(); return; }
@@ -49,9 +55,12 @@ function serve(dir) {
 async function open(browser, target) {
   const cut = target.indexOf('=');
   const name = target.slice(0, cut);
-  const [where, text] = target.slice(cut + 1).split('::');
+  const [where, ...rest] = target.slice(cut + 1).split('::');
+  const text = rest.join('::'); // the text itself may contain "::"
+  const shot = path.join(outDir, `${name}.png`);
   const errors = [];
   let page;
+  fs.rmSync(shot, { force: true }); // a picture from an earlier run must not pass for this one
   try {
     let url = where;
     if (!/^https?:/.test(where)) {
@@ -62,12 +71,16 @@ async function open(browser, target) {
     page.on('pageerror', (e) => note(e.message));
     page.on('console', (m) => { if (m.type() === 'error') note(`console: ${m.text()}`); });
     await page.goto(url, { timeout: 60000 });
-    if (text) await page.getByText(text).first().waitFor({ timeout: 30000 });
+    if (text) await page.getByText(text).filter({ visible: true }).first().waitFor({ timeout: 30000 });
     await page.waitForTimeout(3000);
   } catch (e) {
     errors.push(e.message.split('\n')[0]);
   }
-  if (page) await page.screenshot({ path: path.join(outDir, `${name}.png`) }).catch(() => {});
+  // A page that froze after it painted only shows up here: it can't be captured.
+  if (page) {
+    await page.screenshot({ path: shot }).catch((e) => errors.push(`no screenshot: ${e.message.split('\n')[0]}`));
+    await page.close().catch(() => {}); // or it keeps running beside the next three
+  }
   console.log(errors.length ? `FAIL  ${name}\n      ${[...new Set(errors)].slice(0, 5).join('\n      ')}` : `ok    ${name}`);
   return errors.length === 0;
 }
