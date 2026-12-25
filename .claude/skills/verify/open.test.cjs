@@ -10,9 +10,9 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 
-// Serves each page body from its own folder and expects open.cjs to find "Hello" on it.
+// Serves each page body from its own folder and expects open.cjs to find the text on it.
 // `pictures` says which screenshots are there afterwards: "old" is one left by an earlier run.
-function open(pages) {
+function open(pages, text = 'Hello') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'open-test-'));
   const shots = path.join(dir, 'shots');
   try {
@@ -23,7 +23,7 @@ function open(pages) {
       fs.mkdirSync(path.join(dir, name));
       fs.writeFileSync(path.join(dir, name, 'index.html'), `<!doctype html>${body}`);
       fs.writeFileSync(path.join(shots, `${name}.png`), 'old');
-      return `${name}=${path.join(dir, name)}::Hello`;
+      return `${name}=${path.join(dir, name)}::${text}`;
     });
     const script = path.join(__dirname, 'open.cjs');
     const run = spawnSync(process.execPath, [script, shots, ...targets], { encoding: 'utf8' });
@@ -70,4 +70,11 @@ test('serves only files inside the folder, not a neighbor whose name starts the 
   const { status, stdout } = open({ site: `<body></body>${ask}` });
   assert.match(stdout, /^ok {4}site/m);
   assert.equal(status, 0);
+});
+
+test('needs all of the text when it contains "::"', () => {
+  const { status, stdout } = open({ part: '<h1>Hello</h1>', whole: '<h1>Hello::World</h1>' }, 'Hello::World');
+  assert.match(stdout, /^FAIL {2}part/m);
+  assert.match(stdout, /^ok {4}whole/m);
+  assert.equal(status, 1);
 });
