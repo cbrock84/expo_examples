@@ -11,7 +11,8 @@ grep -q '"react-native-web"' "$repo/$name/package.json" || { echo "$name has no 
 work="/tmp/expo-examples/$name"
 rm -rf "$work"; mkdir -p "$work"
 cp -R "$repo/$name/." "$work"
-rm -rf "$work/node_modules" "$work/dist"
+# Git ignores lockfiles in this repo, so one left by an earlier install would pin old versions unseen.
+rm -rf "$work"/{node_modules,dist,bun.lock,bun.lockb,yarn.lock,package-lock.json}
 cd "$work"
 # On Linux bun hard-links node_modules to its shared cache, so an edit there would reach other projects.
 bun install --backend=copyfile
