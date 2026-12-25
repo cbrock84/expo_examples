@@ -7,7 +7,7 @@ repo="$(git -C "$here" rev-parse --show-toplevel)"
 name="${1:?usage: run-example.sh <example> [text]}"
 case "$name" in */*|.*) echo "Pass a directory name, such as with-router-menus." >&2; exit 2;; esac
 [ -f "$repo/$name/package.json" ] || { echo "No example named $name." >&2; exit 2; }
-grep -q '"react-native-web"' "$repo/$name/package.json" || { echo "$name has no web build (no react-native-web)." >&2; exit 2; }
+grep -q '"react-native-web"' "$repo/$name/package.json" || { echo "$name has no react-native-web in its package.json. See Exceptions in SKILL.md." >&2; exit 2; }
 work="/tmp/expo-examples/$name"
 rm -rf "$work" "/tmp/expo-examples/shots/$name.png"; mkdir -p "$work"
 cp -R "$repo/$name/." "$work"
