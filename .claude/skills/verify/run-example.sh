@@ -13,6 +13,7 @@ rm -rf "$work"; mkdir -p "$work"
 cp -R "$repo/$name/." "$work"
 rm -rf "$work/node_modules" "$work/dist"
 cd "$work"
-bun install
+# On Linux bun hard-links node_modules to its shared cache, so an edit there would reach other projects.
+bun install --backend=copyfile
 npx expo export --platform web --output-dir dist
 node "$here/open.cjs" /tmp/expo-examples/shots "$name=$work/dist${2:+::$2}"
