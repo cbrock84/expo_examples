@@ -14,7 +14,7 @@ bash .claude/skills/verify/run-example.sh blank "Universal React with Expo"
 bash .claude/skills/verify/run-example.sh stickersmash
 ```
 
-The script copies the example to `/tmp/expo-examples/<name>`, installs, exports for web, opens it in headless Chromium, and saves `/tmp/expo-examples/shots/<name>.png`. It exits 1 on an install, build or page error. Pass text that must appear as the second argument. Look at the screenshot.
+The script copies the example to `/tmp/expo-examples/<name>`, installs, exports for web, opens it in headless Chromium, and saves `/tmp/expo-examples/shots/<name>.png`. An example with server output is run with `expo serve`, which needs port 8081 free. It exits 1 on an install, build or page error. Pass text that must appear as the second argument. Look at the screenshot.
 
 It needs Playwright with Chromium (preinstalled in Claude cloud sessions).
 

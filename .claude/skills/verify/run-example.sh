@@ -19,4 +19,17 @@ bun install --backend=copyfile
 TMPDIR="$(mktemp -d)"; export TMPDIR
 trap 'rm -rf "$TMPDIR"' EXIT
 npx expo export --platform web --output-dir dist
-node "$here/open.cjs" /tmp/expo-examples/shots "$name=$work/dist${2:+::$2}"
+page="$work/dist"
+if [ -f dist/server/_expo/routes.json ]; then
+  # Server output has no dist/index.html: Expo's own server runs its pages and API routes, on port 8081.
+  log="$TMPDIR/serve.log"
+  node_modules/.bin/expo serve dist > "$log" 2>&1 & server=$!
+  trap 'kill "$server" 2>/dev/null || true; rm -rf "$TMPDIR"' EXIT
+  for _ in {1..150}; do
+    if grep -q 'Server running at' "$log" || ! kill -0 "$server" 2>/dev/null; then break; fi
+    sleep 0.2
+  done
+  page="$(sed -n 's/.*Server running at //p' "$log")"
+  [ -n "$page" ] || { cat "$log" >&2; exit 1; }
+fi
+node "$here/open.cjs" /tmp/expo-examples/shots "$name=$page${2:+::$2}"
