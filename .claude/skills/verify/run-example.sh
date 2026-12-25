@@ -15,5 +15,8 @@ rm -rf "$work/node_modules" "$work/dist"
 cd "$work"
 # On Linux bun hard-links node_modules to its shared cache, so an edit there would reach other projects.
 bun install --backend=copyfile
+# Metro's cache is in the shared temp folder and misses some changes, such as a new EXPO_PUBLIC_ value.
+TMPDIR="$(mktemp -d)"; export TMPDIR
+trap 'rm -rf "$TMPDIR"' EXIT
 npx expo export --platform web --output-dir dist
 node "$here/open.cjs" /tmp/expo-examples/shots "$name=$work/dist${2:+::$2}"
